@@ -6,12 +6,12 @@ on:
     branches: ["**"]
     paths:
       - "src/app/**"
-      - ".github/workflows/python-ci.yml"
+      - ".github/workflows/ci-cloud-run.yml"
   pull_request:
     branches: ["main"]
     paths:
       - "src/app/**"
-      - ".github/workflows/python-ci.yml"
+      - ".github/workflows/ci-cloud-run.yml"
 
 jobs:
   validate-app:
