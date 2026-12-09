@@ -1,0 +1,44 @@
+
+name: CI validate-cloud-run
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "src/app/**"
+      - "src/tests/**"
+      - ".github/workflows/ci-cloud-run.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "src/app/**"
+      - "src/tests/**"
+      - ".github/workflows/ci-cloud-run.yml"
+
+jobs:
+  validate-app:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/app
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python 3.11
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.11"
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --all-extras --dev
+
+      - name: Lint with flake8
+        run: |
+          uv run flake8 . ../tests --exclude=.venv,__pycache__ --count --select=E9,F63,F7,F82 --show-source --statistics
+          uv run flake8 . ../tests --exclude=.venv,__pycache__ --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+
+      - name: Test with pytest
+        run: uv run pytest -v || [ $? -eq 5 ]
