@@ -74,7 +74,7 @@ def handle_gcs_event():
         "crc32c": payload.get("crc32c"),
     }
 
-    logger.info("File received", extra={"extra_fields": metadata})
+    logger.info(f"File received: {file_name}", extra={"extra_fields": metadata})
     return "ok", 200
 
 
