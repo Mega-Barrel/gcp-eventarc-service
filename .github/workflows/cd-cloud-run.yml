@@ -2,11 +2,6 @@
 name: CD deploy-cloud-run
 
 on:
-  push:
-    branches: ["main"]
-    paths:
-      - "src/app/**"
-      - ".github/workflows/cd-cloud-run.yml"
   workflow_dispatch:
     inputs:
       service_name:
