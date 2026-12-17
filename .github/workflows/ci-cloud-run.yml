@@ -61,4 +61,4 @@ jobs:
 
       # Build only (no push) to catch a broken Dockerfile before CD does.
       - name: Build image
-        run: docker build -t file-watcher:ci -f Dockerfile .
+        run: docker build -t file-watcher:ci src/app
