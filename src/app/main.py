@@ -1,12 +1,19 @@
 
-import json
-import logging
+
 import os
 import sys
-from flask import Flask, request # type: ignore
+import json
+import logging
 
-app = Flask(__name__)
+from fastapi import FastAPI, Request # type: ignore
+from fastapi.responses import PlainTextResponse # type: ignore
 
+app = FastAPI(
+    title = "GDW File Watcher",
+    docs_url = None,
+    redoc_url = None,
+    openapi_url = None
+)
 
 class CloudLoggingFormatter(logging.Formatter):
     """Formats logs as single-line JSON for Google Cloud Logging."""
@@ -21,28 +28,38 @@ class CloudLoggingFormatter(logging.Formatter):
             log_entry.update(extra_fields)
         return json.dumps(log_entry)
 
-
 def _configure_logger() -> logging.Logger:
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(CloudLoggingFormatter())
-    root_logger = logging.getLogger("gcs_event_listener")
+    root_logger = logging.getLogger("abac_gdw_file_watcher")
     root_logger.setLevel(logging.INFO)
     root_logger.handlers = [handler]
     root_logger.propagate = False
     return root_logger
 
-
 logger = _configure_logger()
 
 
-@app.route("/healthz", methods=["GET"])
-def healthz():
-    return "ok", 200
+def _to_int(value):
+    try:
+        return int(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
 
+@app.get("/healthz", response_class=PlainTextResponse)
+async def healthz() -> str:
+    return "ok"
 
-@app.route("/", methods=["POST"])
-def handle_gcs_event():
-    payload = request.get_json(silent=True) or {}
+@app.post("/", response_class=PlainTextResponse)
+async def handle_gcs_event(request: Request) -> PlainTextResponse:
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+
+    headers = request.headers
     bucket = payload.get("bucket")
     file_name = payload.get("name")
 
@@ -51,20 +68,20 @@ def handle_gcs_event():
             "Ignoring malformed event: missing bucket or file name",
             extra={
                 "extra_fields": {
-                    "event_id": request.headers.get("ce-id"),
-                    "event_type": request.headers.get("ce-type"),
+                    "event_id": headers.get("ce-id"),
+                    "event_type": headers.get("ce-type"),
                 }
             },
         )
-        return "ignored", 200
+        return PlainTextResponse("ignored", status_code=200)
 
     metadata = {
-        "event_id": request.headers.get("ce-id"),
-        "event_type": request.headers.get("ce-type"),
-        "event_time": request.headers.get("ce-time"),
+        "event_id": headers.get("ce-id"),
+        "event_type": headers.get("ce-type"),
+        "event_time": headers.get("ce-time"),
         "bucket": bucket,
         "file_name": file_name,
-        "size_bytes": int(payload["size"]) if payload.get("size") is not None else None,
+        "size_bytes": _to_int(payload.get("size")),
         "content_type": payload.get("contentType"),
         "generation": payload.get("generation"),
         "storage_class": payload.get("storageClass"),
@@ -74,10 +91,15 @@ def handle_gcs_event():
         "crc32c": payload.get("crc32c"),
     }
 
-    logger.info(f"File received: {file_name}", extra={"extra_fields": metadata})
-    return "ok", 200
+    logger.info("File received: %s", file_name, extra={"extra_fields": metadata})
+    return PlainTextResponse("ok", status_code=200)
 
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", "8080"))
-    app.run(host="0.0.0.0", port=port)
+    import uvicorn
+
+    uvicorn.run(
+        app,
+        host = "0.0.0.0",
+        port = int(os.environ.get("PORT", "8080"))
+    )
