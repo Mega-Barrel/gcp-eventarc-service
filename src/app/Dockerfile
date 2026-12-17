@@ -9,14 +9,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=never \
     PATH="/app/.venv/bin:$PATH" \
-    PYTHONPATH=/app/src/app
+    PYTHONPATH=/app
 
 WORKDIR /app
 
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 
-COPY src ./src
+COPY . .
 
 RUN useradd --create-home appuser
 USER appuser
