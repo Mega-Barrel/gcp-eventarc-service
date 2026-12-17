@@ -30,6 +30,12 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Debug paths
+        run: |
+          pwd
+          ls -la
+          git ls-files | head -30
+
       - name: Set up uv and Python 3.11
         uses: astral-sh/setup-uv@v10.4.2
         with:
